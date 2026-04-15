@@ -1,0 +1,16 @@
+# Environments
+venv/
+env/
+__pycache__/
+*.pyc
+
+# IDEs
+.vscode/
+
+# Logs and transient files
+interaction_logs.jsonl
+out.txt
+out_py.txt
+out_py2.txt
+pip_list.txt
+shared_state.json

@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Emotion-Adaptive Chatbot Demo</title>
+    <!-- Include Chart.js for live data plotting -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --bg-body: #f1f5f9;
+            --bg-card: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --radius: 12px;
+            
+            --positive-bg: #dcfce7;
+            --positive-text: #166534;
+            --negative-bg: #fee2e2;
+            --negative-text: #991b1b;
+            --neutral-bg: #fef3c7;
+            --neutral-text: #92400e;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg-body);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            line-height: 1.5;
+        }
+
+        /* ===== WEBCAM CONTAINER ===== */
+        .webcam-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 200px;
+            height: 150px;
+            background: #1e293b;
+            border-radius: var(--radius);
+            border: 3px solid white;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+            z-index: 1000;
+        }
+
+        .webcam-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* ===== HEADER ===== */
+        .header {
+            background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+            color: white;
+            padding: 30px 20px;
+            text-align: center;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 32px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .header p {
+            margin: 8px 0 0;
+            font-size: 16px;
+            opacity: 0.9;
+            font-weight: 400;
+        }
+
+        /* ===== MAIN CONTAINER ===== */
+        .container {
+            display: flex;
+            width: 100%;
+            max-width: 1100px;
+            margin: 0 auto 40px auto;
+            gap: 25px;
+            padding: 0 20px;
+            box-sizing: border-box;
+        }
+
+        .card {
+            background: var(--bg-card);
+            padding: 24px;
+            border-radius: var(--radius);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.025);
+            border: 1px solid var(--border);
+        }
+
+        .chatbox {
+            width: 55%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .statusbox {
+            width: 45%;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        h3 {
+            margin-top: 0;
+            margin-bottom: 16px;
+            font-size: 18px;
+            color: var(--text-main);
+            border-bottom: 2px solid var(--border);
+            padding-bottom: 10px;
+        }
+
+        /* ===== CHAT ===== */
+        .messages {
+            flex-grow: 1;
+            height: 350px;
+            overflow-y: auto;
+            border: 1px solid var(--border);
+            padding: 16px;
+            margin-bottom: 16px;
+            border-radius: 8px;
+            background: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .msg-bubble {
+            padding: 10px 14px;
+            border-radius: 18px;
+            max-width: 80%;
+            word-wrap: break-word;
+            font-size: 14.5px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .bot { 
+            align-self: flex-start;
+            background: #e1effe;
+            color: #1e429f;
+            border-bottom-left-radius: 4px;
+        }
+        
+        .user.neutral { 
+            align-self: flex-end;
+            background: #f3f4f6;
+            color: #1f2937;
+            border-bottom-right-radius: 4px;
+        }
+        
+        .user.positive {
+            align-self: flex-end;
+            background: var(--positive-bg);
+            color: var(--positive-text);
+            border: 1px solid #bbf7d0;
+            border-bottom-right-radius: 4px;
+        }
+
+        .user.negative {
+            align-self: flex-end;
+            background: var(--negative-bg);
+            color: var(--negative-text);
+            border: 1px solid #fecaca;
+            border-bottom-right-radius: 4px;
+        }
+
+        .input-area {
+            display: flex;
+            gap: 10px;
+        }
+
+        input {
+            flex-grow: 1;
+            padding: 12px 16px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            font-size: 15px;
+            transition: border-color 0.2s;
+        }
+        
+        input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        button {
+            padding: 12px 24px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+        
+        button:hover {
+            background: var(--primary-hover);
+        }
+
+        /* ===== STATUS METRICS ===== */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .metric {
+            background: #f8fafc;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            text-align: center;
+        }
+
+        .metric-label {
+            display: block;
+            font-size: 12px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 14px;
+        }
+
+        .neutral { background: var(--neutral-bg); color: var(--neutral-text); }
+        .positive { background: var(--positive-bg); color: var(--positive-text); }
+        .negative { background: var(--negative-bg); color: var(--negative-text); }
+
+        /* ===== CONFIDENCE BAR ===== */
+        .bar-container {
+            background: #e2e8f0;
+            border-radius: 10px;
+            height: 10px;
+            width: 100%;
+            margin-top: 8px;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .bar-center {
+            position: absolute;
+            left: 50%;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: rgba(0,0,0,0.1);
+            z-index: 2;
+        }
+
+        .bar {
+            height: 100%;
+            border-radius: 10px;
+            background: var(--primary);
+            transition: all 0.3s ease;
+            position: absolute;
+        }
+
+        /* ===== CHART AREA ===== */
+        .chart-container {
+            width: 100%;
+            height: 200px;
+            margin-top: 10px;
+        }
+
+        /* ===== FOOTER ===== */
+        .footer {
+            text-align: center;
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-bottom: 40px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border);
+            width: 100%;
+            max-width: 1100px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- ===== WEBCAM ===== -->
+<div class="webcam-container" title="Backend Processed Camera Feed">
+    <img id="webcam" src="/video_feed" alt="Video Feed" />
+</div>
+
+<!-- ===== HEADER ===== -->
+<div class="header">
+    <h1>Emotion-Adaptive Learning Rate Controller</h1>
+    <p>Emotion-Aware Chatbot Training Environment (Real-Time Demo)</p>
+</div>
+
+<!-- ===== MAIN ===== -->
+<div class="container">
+
+    <!-- CHATBOT -->
+    <div class="card chatbox">
+        <h3>Customer Support Interface</h3>
+        <div class="messages" id="messages">
+            <!-- Messages will be injected here -->
+        </div>
+
+        <div class="input-area">
+            <input id="msg" placeholder="Describe your issue..." onkeypress="handleKeyPress(event)" />
+            <button onclick="sendMsg()">Send</button>
+        </div>
+    </div>
+
+    <!-- LIVE STATUS -->
+    <div class="card statusbox">
+        <h3>Live Emotion Dashboard</h3>
+
+        <div class="metrics-grid">
+            <div class="metric">
+                <span class="metric-label">Detected Emotion</span>
+                <span class="badge neutral" id="emotion">--</span>
+            </div>
+
+            <div class="metric">
+                <span class="metric-label">System Strategy</span>
+                <span class="badge neutral" id="action">--</span>
+            </div>
+            
+            <div class="metric">
+                <span class="metric-label">Smoothed Score</span>
+                <span class="badge neutral" id="score">--</span>
+            </div>
+
+            <div class="metric">
+                <span class="metric-label">Neural Learning Rate</span>
+                <span class="badge neutral" id="lr">--</span>
+            </div>
+        </div>
+
+        <div>
+            <span class="metric-label" style="text-align: center; margin-top: 10px;">Emotion Polarity (-1.0 to 1.0)</span>
+            <div class="bar-container">
+                <div class="bar-center"></div>
+                <!-- 
+                   If score is negative, bar anchors right to 50% and grows left.
+                   If score is positive, bar anchors left to 50% and grows right.
+                -->
+                <div class="bar" id="polarityBar" style="left: 50%; width: 0%; transform-origin: left;"></div>
+            </div>
+        </div>
+
+        <!-- LIVE CHART -->
+        <div class="chart-container">
+            <canvas id="emotionChart"></canvas>
+        </div>
+    </div>
+
+</div>
+
+<div class="footer">
+    Emotion data is processed locally. No images are stored. Demo for academic evaluation only.
+</div>
+
+<script>
+// --- Chart.js Setup ---
+const ctx = document.getElementById('emotionChart').getContext('2d');
+const MAX_DATA_POINTS = 30; // approx 30 seconds of data 
+
+const emotionChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: Array(MAX_DATA_POINTS).fill(''),
+        datasets: [
+            {
+                label: 'Smoothed Emotion',
+                data: Array(MAX_DATA_POINTS).fill(0),
+                borderColor: '#3b82f6',
+                backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                borderWidth: 2,
+                fill: true,
+                tension: 0.4,
+                yAxisID: 'y'
+            },
+            {
+                label: 'Neural LR',
+                data: Array(MAX_DATA_POINTS).fill(0.01),
+                borderColor: '#10b981',
+                borderWidth: 2,
+                borderDash: [5, 5],
+                fill: false,
+                tension: 0.1,
+                yAxisID: 'y1'
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 0 }, // prevent jitter on fast updates
+        elements: { point: { radius: 0 } }, // hide dots
+        scales: {
+            x: { display: false },
+            y: {
+                type: 'linear',
+                display: true,
+                position: 'left',
+                min: -1.2,
+                max: 1.2,
+                title: { display: true, text: 'Emotion', font: {size: 10} }
+            },
+            y1: {
+                type: 'linear',
+                display: true,
+                position: 'right',
+                min: 0,
+                max: 0.03, // Base LR is 0.01, multiplier fluctuates 0.5 to 1.5
+                title: { display: true, text: 'LR', font: {size: 10} },
+                grid: { drawOnChartArea: false }
+            }
+        },
+        plugins: {
+            legend: { position: 'top', labels: { boxWidth: 12, font: {size: 11} } }
+        }
+    }
+});
+
+// --- Chat Logic ---
+window.onload = function () {
+    const msgs = document.getElementById("messages");
+    msgs.innerHTML = "<div class='msg-bubble bot'>Hello! I’m an emotion-aware assistant. How can I help you today?</div>";
+};
+
+function handleKeyPress(e) {
+    if (e.key === 'Enter') sendMsg();
+}
+
+// Keep track of the last read status for color coding
+let lastStateClass = 'neutral';
+
+function sendMsg() {
+    const input = document.getElementById("msg");
+    const msg = input.value.trim();
+    if (!msg) return;
+
+    const msgs = document.getElementById("messages");
+    
+    // Inject user msg with dynamic color border based on current emotion
+    msgs.innerHTML += `<div class='msg-bubble user ${lastStateClass}'>${msg}</div>`;
+    scrollToBottom();
+
+    input.value = "";
+    input.disabled = true;
+
+    // Simulate thinking
+    const typingId = "typing-" + Date.now();
+    msgs.innerHTML += `<div id="${typingId}" class='msg-bubble bot' style='color:#9ca3af'><b>...</b></div>`;
+    scrollToBottom();
+
+    fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: msg })
+    })
+    .then(res => res.json())
+    .then(data => {
+        document.getElementById(typingId).remove();
+        msgs.innerHTML += `<div class='msg-bubble bot'>${data.reply}</div>`;
+        scrollToBottom();
+        input.disabled = false;
+        input.focus();
+    })
+    .catch(() => {
+        document.getElementById(typingId).remove();
+        input.disabled = false;
+    });
+}
+
+function scrollToBottom() {
+    const msgs = document.getElementById("messages");
+    msgs.scrollTop = msgs.scrollHeight;
+}
+
+// --- Polling Logic ---
+setInterval(() => {
+    fetch("/status?t=" + Date.now())
+        .then(res => res.json())
+        .then(data => {
+            let score = parseFloat(data.smoothed_emotion || 0);
+            let lr = parseFloat(data.neural_lr || 0.01);
+
+            // Determine classes
+            lastStateClass = score < -0.2 ? "negative" : score > 0.2 ? "positive" : "neutral";
+            let mode = score < -0.5 ? "ESCALATION" : score < -0.2 ? "EMPATHY" : score > 0.2 ? "FAST RESPONSE" : "NORMAL";
+
+            // Update Text
+            document.getElementById("emotion").innerText = data.emotion;
+            document.getElementById("score").innerText = score.toFixed(2);
+            document.getElementById("lr").innerText = lr.toFixed(4);
+            document.getElementById("action").innerText = mode;
+
+            // Update Badges
+            ["emotion","score","lr","action"].forEach(id => {
+                document.getElementById(id).className = "badge " + lastStateClass;
+            });
+
+            // Update Polarity Bar
+            const bar = document.getElementById("polarityBar");
+            if (score < 0) {
+                // negative goes left of 50%
+                let widthPercent = Math.min(Math.abs(score) * 50, 50);
+                bar.style.width = widthPercent + "%";
+                bar.style.left = (50 - widthPercent) + "%";
+                bar.style.backgroundColor = "var(--negative-text)";
+            } else {
+                // positive goes right of 50%
+                let widthPercent = Math.min(score * 50, 50);
+                bar.style.width = widthPercent + "%";
+                bar.style.left = "50%";
+                bar.style.backgroundColor = "var(--positive-text)";
+            }
+
+            // Update Chart
+            emotionChart.data.datasets[0].data.push(score);
+            emotionChart.data.datasets[1].data.push(lr);
+            
+            // Shift array to maintain length
+            emotionChart.data.datasets[0].data.shift();
+            emotionChart.data.datasets[1].data.shift();
+            
+            emotionChart.update();
+        });
+}, 1000); // UI updates once a second
+</script>
+
+</body>
+</html>
